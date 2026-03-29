@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"strconv"
+	"strings"
 
 	"stability-test-task-api/models"
 	"stability-test-task-api/store"
@@ -11,45 +12,130 @@ import (
 
 func GetTasks(c *fiber.Ctx) error {
 	tasks := store.GetAllTasks()
-	return c.JSON(tasks)
+	return c.JSON(fiber.Map{
+		"data": tasks,
+	})
 }
 
 func GetTask(c *fiber.Ctx) error {
 	idParam := c.Params("id")
 
-	id, _ := strconv.Atoi(idParam)
-
-	task := store.GetTaskByID(id)
-
-	if task == nil {
-		return c.Status(200).JSON(fiber.Map{
-			"error": "task not found",
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid ID format",
 		})
 	}
 
-	return c.JSON(task)
+	task, err := store.GetTaskByID(id)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"data": task,
+	})
 }
 
 func CreateTask(c *fiber.Ctx) error {
 	var task models.Task
 
 	if err := c.BodyParser(&task); err != nil {
-		return err
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "failed to parse request body",
+		})
 	}
 
-	store.AddTask(task)
+	task.Title = strings.TrimSpace(task.Title)
+	if task.Title == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "title is required",
+		})
+	}
 
-	return c.JSON(task)
+	store.AddTask(&task)
+
+	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+		"message": "task created successfully",
+		"data":    task,
+	})
 }
 
 func DeleteTask(c *fiber.Ctx) error {
 	idParam := c.Params("id")
 
-	id, _ := strconv.Atoi(idParam)
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid ID format",
+		})
+	}
 
-	store.DeleteTask(id)
+	if err := store.DeleteTask(id); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
 
 	return c.JSON(fiber.Map{
 		"message": "deleted",
+	})
+}
+
+func UpdateTask(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid ID format",
+		})
+	}
+
+	var task models.Task
+	if err := c.BodyParser(&task); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "failed to parse request body",
+		})
+	}
+
+	task.Title = strings.TrimSpace(task.Title)
+	if task.Title == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "title is required",
+		})
+	}
+
+	if err := store.UpdateTask(id, &task); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "task updated successfully",
+	})
+}
+
+func MarkTaskAsDone(c *fiber.Ctx) error {
+	idParam := c.Params("id")
+
+	id, err := strconv.Atoi(idParam)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid ID format",
+		})
+	}
+
+	if err := store.MarkTaskAsDone(id); err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+
+	return c.JSON(fiber.Map{
+		"message": "task marked as done",
 	})
 }

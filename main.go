@@ -14,5 +14,8 @@ func main() {
 	app.Post("/tasks", handlers.CreateTask)
 	app.Delete("/tasks/:id", handlers.DeleteTask)
 
+	app.Put("/tasks/:id", handlers.UpdateTask)
+	app.Post("/tasks/:id/done", handlers.MarkTaskAsDone)
+
 	app.Listen(":3000")
 }
